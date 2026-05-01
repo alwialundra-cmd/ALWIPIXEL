@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PixelWorld 🌱</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a6db5;touch-action:none}
+#gc{display:flex;flex-direction:column;width:100%;height:100%;position:fixed;top:0;left:0}
+
+/* HUD TOP */
+#hud{background:rgba(15,20,40,0.92);border-bottom:2px solid #0f3460;padding:4px 10px;display:flex;align-items:center;gap:10px;height:40px;flex-shrink:0;z-index:50}
+#title{font-size:10px;color:#FFD700;font-weight:bold;font-family:'Courier New',monospace;letter-spacing:1px}
+.hs{font-size:10px;color:#ccc;font-family:'Courier New',monospace;display:flex;align-items:center;gap:3px}
+.hs b{color:#fff}
+#mode-btn{margin-left:auto;font-size:9px;padding:5px 10px;background:#c62828;color:#fff;border:none;border-radius:4px;font-family:'Courier New',monospace;font-weight:bold;min-width:80px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* GAME CANVAS */
+#cw{flex:1;position:relative;overflow:hidden;min-height:0}
+#gc2{display:block;touch-action:none}
+
+/* HOTBAR */
+#hb{background:rgba(15,20,40,0.92);border-top:2px solid #0f3460;padding:4px 6px;display:flex;justify-content:center;align-items:center;gap:3px;height:58px;flex-shrink:0;z-index:50;overflow-x:auto}
+.hs2{width:46px;height:46px;background:#0f1b30;border:2px solid #333;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative;flex-shrink:0;cursor:pointer;touch-action:manipulation}
+.hs2.act{border-color:#FFD700;background:#1a2510;box-shadow:0 0 8px #FFD70066}
+.hcount{position:absolute;bottom:1px;right:2px;font-size:9px;color:#fff;text-shadow:1px 1px 0#000;font-family:'Courier New',monospace;line-height:1}
+
+/* VIRTUAL CONTROLS */
+#vcontrols{position:absolute;bottom:0;left:0;right:0;height:160px;pointer-events:none;z-index:40}
+
+/* LEFT: D-PAD */
+#dpad{position:absolute;bottom:14px;left:14px;width:120px;height:120px;pointer-events:all}
+.dp-btn{position:absolute;background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background 0.1s}
+.dp-btn:active,.dp-btn.pressed{background:rgba(255,255,255,0.35)}
+#dp-left{left:0;top:40px;width:40px;height:40px}
+#dp-right{right:0;top:40px;width:40px;height:40px}
+#dp-up{left:40px;top:0;width:40px;height:40px}
+#dp-center{left:40px;top:40px;width:40px;height:40px;background:rgba(255,255,255,0.05)}
+
+/* RIGHT: action buttons */
+#rbtn{position:absolute;bottom:14px;right:14px;width:130px;height:120px;pointer-events:all}
+#btn-jump{position:absolute;right:0;bottom:0;width:56px;height:56px;background:rgba(76,175,80,0.7);border:2px solid #81C784;border-radius:50%;font-size:24px;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
+#btn-jump:active{background:rgba(76,175,80,1)}
+#btn-inv{position:absolute;left:0;bottom:0;width:46px;height:46px;background:rgba(33,150,243,0.7);border:2px solid #64B5F6;border-radius:8px;font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
+#btn-inv:active{background:rgba(33,150,243,1)}
+
+/* INVENTORY OVERLAY */
+#inv-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#inv-overlay.open{display:flex}
+#inv-panel{background:#16213e;border:2px solid #0f3460;border-radius:8px;padding:12px;width:90%;max-width:360px}
+#inv-title{font-family:'Courier New',monospace;font-size:12px;color:#FFD700;margin-bottom:10px;text-align:center}
+#inv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.isl{width:100%;aspect-ratio:1;background:#0f1b30;border:2px solid #0f3460;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:24px;position:relative;cursor:pointer;touch-action:manipulation}
+.isl:active{border-color:#4fc3f7;background:#1a2840}
+.isl.sel{border-color:#FFD700;background:#1a2510}
+.icount{position:absolute;bottom:2px;right:3px;font-size:10px;color:#fff;text-shadow:1px 1px 0#000;font-family:'Courier New',monospace}
+#inv-close{background:#c62828;color:#fff;border:none;border-radius:6px;padding:10px 30px;font-family:'Courier New',monospace;font-size:12px;cursor:pointer;touch-action:manipulation}
+
+/* NOTIFICATIONS */
+#na{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:3px;pointer-events:none;align-items:center;width:90%}
+.nf{background:rgba(0,0,0,0.88);border:2px solid #FFD700;color:#fff;font-size:9px;padding:5px 12px;animation:nfa 2s forwards;white-space:nowrap;font-family:'Courier New',monospace;font-weight:bold;border-radius:3px;text-align:center}
+@keyframes nfa{0%{opacity:0;transform:translateY(-8px)}15%{opacity:1;transform:translateY(0)}70%{opacity:1}100%{opacity:0;transform:translateY(-15px)}}
+
+/* TOUCH hint for world interaction */
+#touch-hint{position:absolute;bottom:170px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,0.4);font-family:'Courier New',monospace;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="gc">
+  <div id="hud">
+    <div id="title">🌱 PIXELWORLD</div>
+    <div class="hs">❤️<b id="hv">100</b></div>
+    <div class="hs">💎<b id="gv">0</b></div>
+    <button id="mode-btn" onclick="toggleMode()">⛏ BREAK</button>
+  </div>
+
+  <div id="cw">
+    <canvas id="gc2"></canvas>
+    <div id="na"></div>
+    <div id="touch-hint">TAP world to break/place blocks</div>
+
+    <!-- Virtual controls -->
+    <div id="vcontrols">
+      <div id="dpad">
+        <div class="dp-btn" id="dp-left">◀</div>
+        <div class="dp-btn" id="dp-right">▶</div>
+        <div class="dp-btn" id="dp-up">▲</div>
+        <div class="dp-btn" id="dp-center"></div>
+      </div>
+      <div id="rbtn">
+        <div id="btn-inv" title="Inventory">🎒</div>
+        <div id="btn-jump">↑</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hb"></div>
+</div>
+
+<!-- Inventory Overlay -->
+<div id="inv-overlay">
+  <div id="inv-panel">
+    <div id="inv-title">🎒 INVENTORY — tap item to assign to selected slot</div>
+    <div id="inv-grid"></div>
+  </div>
+  <button id="inv-close" onclick="closeInv()">✖ Close</button>
+</div>
+
+<script>
+// ═══════════════════════
+// CONSTANTS
+// ═══════════════════════
+const T=40; // bigger tiles for mobile
+const WW=80, WH=50;
+const CHUNK=10;
+const CHUNKS_X=Math.ceil(WW/CHUNK);
+
+const BD={
+  0:[null,false,'','Air'],
+  1:['#7a4f2d',true,'🟫','Dirt'],
+  2:['#4CAF50',true,'🟩','Grass'],
+  3:['#6e6e6e',true,'🔘','Stone'],
+  4:['#7a5230',true,'🪵','Wood'],
+  5:['#2e7d32',false,'🍃','Leaf'],
+  6:['#e6b822',true,'🟡','Sand'],
+  7:['#1565C0',false,'💧','Water'],
+  8:['#bf360c',false,'🔥','Lava'],
+  9:['#00838f',true,'💎','Diamond'],
+ 10:['#f57f17',true,'🟨','Gold'],
+ 11:['#333',true,'⬛','Coal'],
+ 12:['#1a1a1a',true,'⬜','Bedrock'],
+ 13:['rgba(200,230,255,0.3)',true,'🪟','Glass'],
+ 14:['#8d5524',true,'🟤','Planks'],
+ 15:['#b71c1c',true,'🧱','Brick'],
+};
+
+// ═══════════════════════
+// WORLD
+// ═══════════════════════
+const world=new Uint8Array(WW*WH);
+const GB=(x,y)=>(x<0||x>=WW||y<0||y>=WH)?12:world[y*WW+x];
+const SB=(x,y,v)=>{if(x>=0&&x<WW&&y>=0&&y<WH)world[y*WW+x]=v;};
+
+function genWorld(){
+  for(let x=0;x<WW;x++){
+    const h=26+Math.round(Math.sin(x*0.27+1)*3+Math.sin(x*0.07+2)*3+Math.sin(x*0.52+0.5)*2);
+    SB(x,h,2);
+    for(let d=1;d<=4;d++) SB(x,h+d,1);
+    for(let d=5;d<WH-1;d++){
+      let id=3; const r=Math.random();
+      if(d>h+5){if(r<0.013)id=9;else if(r<0.036)id=10;else if(r<0.07)id=11;}
+      if(d>=WH-3)id=12;
+      SB(x,h+d,id);
+    }
+    SB(x,WH-1,12);
+    if(Math.random()<0.07&&x>2&&x<WW-3){
+      const th=h-1,tk=3+Math.floor(Math.random()*2);
+      for(let t=0;t<tk;t++) SB(x,th-t,4);
+      for(let lx=-2;lx<=2;lx++) for(let ly=-2;ly<=0;ly++)
+        if(Math.abs(lx)+Math.abs(ly)<=3&&GB(x+lx,th-tk+1+ly)===0)
+          SB(x+lx,th-tk+1+ly,5);
+    }
+    if(Math.random()<0.04){SB(x,h,6);SB(x,h+1,6);}
+  }
+}
+genWorld();
+
+// ═══════════════════════
+// CHUNK CACHE
+// ═══════════════════════
+const chunkCache=new Array(CHUNKS_X);
+const chunkDirty=new Uint8Array(CHUNKS_X).fill(1);
+
+function buildChunk(cx){
+  const oc=document.createElement('canvas');
+  oc.width=CHUNK*T; oc.height=WH*T;
+  const c=oc.getContext('2d');
+  c.imageSmoothingEnabled=false;
+  const sx0=cx*CHUNK, ex=Math.min(sx0+CHUNK,WW);
+  c.fillStyle='#1a6db5'; c.fillRect(0,0,oc.width,oc.height);
+  for(let ty=0;ty<WH;ty++){
+    for(let lx=0;lx<ex-sx0;lx++){
+      const tx=sx0+lx, bid=GB(tx,ty);
+      if(!bid||bid===7||bid===8) continue;
+      const col=BD[bid]?.[0]; if(!col) continue;
+      const px=lx*T, py=ty*T;
+      c.fillStyle=col; c.fillRect(px,py,T,T);
+      c.fillStyle='rgba(0,0,0,0.2)'; c.fillRect(px,py+T-3,T,3); c.fillRect(px+T-3,py,3,T);
+      c.fillStyle='rgba(255,255,255,0.1)'; c.fillRect(px,py,T,3); c.fillRect(px,py,3,T);
+      if(bid===2){c.fillStyle='#66BB6A';c.fillRect(px,py,T,5);}
+      if(bid===9){c.fillStyle='#80DEEA';c.fillRect(px+10,py+10,14,14);c.fillStyle='rgba(255,255,255,0.6)';c.fillRect(px+10,py+10,5,5);}
+      if(bid===10){c.fillStyle='#FFEE58';c.fillRect(px+10,py+10,10,10);}
+      if(bid===11){c.fillStyle='#111';c.fillRect(px+10,py+10,8,8);c.fillRect(px+22,py+22,6,6);}
+      if(bid===4){c.fillStyle='rgba(0,0,0,0.18)';for(let r=6;r<T;r+=9)c.fillRect(px,py+r,T,3);}
+    }
+  }
+  chunkCache[cx]=oc; chunkDirty[cx]=0;
+}
+function markDirty(tx){
+  const cx=Math.floor(tx/CHUNK);
+  if(cx>=0&&cx<CHUNKS_X) chunkDirty[cx]=1;
+  if(tx%CHUNK===0&&cx>0) chunkDirty[cx-1]=1;
+  if((tx+1)%CHUNK===0&&cx+1<CHUNKS_X) chunkDirty[cx+1]=1;
+}
+
+// ═══════════════════════
+// PLAYER
+// ═══════════════════════
+const P={x:8*T+T/2,y:0,vx:0,vy:0,w:28,h:38,onGround:false,facing:1,frame:0,ft:0,hp:100,gems:0};
+for(let y=0;y<WH;y++){if(BD[GB(8,y)]?.[1]){P.y=(y-2)*T;break;}}
+
+// ═══════════════════════
+// INVENTORY
+// ═══════════════════════
+const inv={};
+let selSlot=0;
+const hotbar=[2,1,3,4,5,6,14,15];
+function addInv(id,n=1){inv[id]=(inv[id]||0)+n;updateInvUI();updateHBUI();}
+[[2,20],[1,15],[3,10],[4,10],[5,8],[6,8],[14,6],[15,6],[13,4]].forEach(([id,n])=>addInv(id,n));
+
+// ═══════════════════════
+// CAMERA
+// ═══════════════════════
+let camX=0,camY=0;
+function updateCam(cw,ch){
+  camX=P.x-cw/2; camY=P.y-ch*0.45;
+  camX=Math.max(0,Math.min(camX,WW*T-cw));
+  camY=Math.max(0,Math.min(camY,WH*T-ch));
+}
+
+// ═══════════════════════
+// CANVAS
+// ═══════════════════════
+const canvas=document.getElementById('gc2');
+const ctx=canvas.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const cwEl=document.getElementById('cw');
+function resize(){
+  canvas.width=cwEl.offsetWidth;
+  canvas.height=cwEl.offsetHeight;
+}
+resize();
+window.addEventListener('resize',resize);
+
+// ═══════════════════════
+// MODE
+// ═══════════════════════
+let placeMode=false;
+function toggleMode(){
+  placeMode=!placeMode;
+  const btn=document.getElementById('mode-btn');
+  btn.textContent=placeMode?'🧱 PLACE':'⛏ BREAK';
+  btn.style.background=placeMode?'#2e7d32':'#c62828';
+}
+
+// ═══════════════════════
+// VIRTUAL BUTTONS
+// ═══════════════════════
+const vKeys={left:false,right:false,up:false};
+
+function bindBtn(id, key){
+  const el=document.getElementById(id);
+  el.addEventListener('touchstart',e=>{e.preventDefault();vKeys[key]=true;el.classList.add('pressed');},{passive:false});
+  el.addEventListener('touchend',e=>{e.preventDefault();vKeys[key]=false;el.classList.remove('pressed');},{passive:false});
+  el.addEventListener('touchcancel',e=>{vKeys[key]=false;el.classList.remove('pressed');});
+}
+bindBtn('dp-left','left');
+bindBtn('dp-right','right');
+bindBtn('dp-up','up');
+
+document.getElementById('btn-jump').addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(P.onGround){P.vy=-12;P.onGround=false;}
+},{passive:false});
+
+document.getElementById('btn-inv').addEventListener('touchstart',e=>{
+  e.preventDefault(); openInv();
+},{passive:false});
+
+// keyboard fallback
+document.addEventListener('keydown',e=>{
+  if(e.key==='a'||e.key==='ArrowLeft') vKeys.left=true;
+  if(e.key==='d'||e.key==='ArrowRight') vKeys.right=true;
+  if((e.key==='w'||e.key===' '||e.key==='ArrowUp')&&P.onGround){P.vy=-12;P.onGround=false;}
+  if(e.key>='1'&&e.key<='8'){selSlot=+e.key-1;updateHBUI();}
+  if(e.key==='b'){placeMode=false;document.getElementById('mode-btn').click();}
+  if(e.key==='p'){placeMode=true;document.getElementById('mode-btn').click();}
+  if([' ','ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='a'||e.key==='ArrowLeft') vKeys.left=false;
+  if(e.key==='d'||e.key==='ArrowRight') vKeys.right=false;
+});
+
+// ═══════════════════════
+// WORLD TOUCH (tap canvas)
+// ═══════════════════════
+let touchId=null; // track world tap separately
+
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(e.changedTouches.length===0) return;
+  const touch=e.changedTouches[0];
+  touchId=touch.identifier;
+  const rect=canvas.getBoundingClientRect();
+  const tx=Math.floor((touch.clientX-rect.left+camX)/T);
+  const ty=Math.floor((touch.clientY-rect.top+camY)/T);
+  placeMode?doPlace(tx,ty):doBreak(tx,ty);
+},{passive:false});
+
+// also allow click for desktop test
+canvas.addEventListener('click',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const tx=Math.floor((e.clientX-rect.left+camX)/T);
+  const ty=Math.floor((e.clientY-rect.top+camY)/T);
+  placeMode?doPlace(tx,ty):doBreak(tx,ty);
+});
+
+// right click toggle on desktop
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();toggleMode();});
+
+// ═══════════════════════
+// PARTICLES
+// ═══════════════════════
+const parts=[];
+function spawnParts(x,y,col,n=4){
+  if(parts.length>60) return;
+  for(let i=0;i<n;i++) parts.push({x,y,col,vx:(Math.random()-.5)*8,vy:(Math.random()-.5)*8-2,life:1,sz:4+Math.random()*5});
+}
+function tickParts(){
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.28; p.life-=0.07;
+    if(p.life<=0) parts.splice(i,1);
+  }
+}
+
+// ═══════════════════════
+// BREAK / PLACE
+// ═══════════════════════
+function distOk(tx,ty){
+  return Math.abs(tx*T+T/2-P.x)<T*5&&Math.abs(ty*T+T/2-(P.y-P.h/2))<T*5;
+}
+function doBreak(tx,ty){
+  const bid=GB(tx,ty);
+  if(!bid||bid===12) return;
+  if(!distOk(tx,ty)){showNotif('❌ Too far!');return;}
+  spawnParts(tx*T+T/2,ty*T+T/2,BD[bid]?.[0]||'#888');
+  SB(tx,ty,0); markDirty(tx);
+  addInv(bid,1);
+  if(bid===9){P.gems+=5;updateHUD();}
+  showNotif(`+1 ${BD[bid]?.[3]}`);
+}
+function doPlace(tx,ty){
+  if(GB(tx,ty)!==0) return;
+  if(!distOk(tx,ty)){showNotif('❌ Too far!');return;}
+  const bid=hotbar[selSlot];
+  if(!inv[bid]||inv[bid]<=0){showNotif(`❌ No ${BD[bid]?.[3]}`);return;}
+  // check not inside player
+  const pl={x:P.x-P.w/2,y:P.y-P.h};
+  if(pl.x<(tx+1)*T&&pl.x+P.w>tx*T&&pl.y<(ty+1)*T&&pl.y+P.h>ty*T) return;
+  inv[bid]--; if(inv[bid]===0) delete inv[bid];
+  SB(tx,ty,bid); markDirty(tx);
+  updateInvUI(); updateHBUI();
+}
+
+// ═══════════════════════
+// PHYSICS
+// ═══════════════════════
+const GRAV=0.55, SPD=5;
+const solid=(x,y)=>BD[GB(x,y)]?.[1]===true;
+
+function physics(){
+  if(vKeys.left){P.vx=-SPD;P.facing=-1;}
+  else if(vKeys.right){P.vx=SPD;P.facing=1;}
+  else P.vx*=0.7;
+
+  P.vy=Math.min(P.vy+GRAV,20);
+
+  P.x+=P.vx;
+  {
+    const l=Math.floor((P.x-P.w/2)/T),r=Math.floor((P.x+P.w/2-1)/T);
+    const t=Math.floor((P.y-P.h)/T),b=Math.floor((P.y-1)/T);
+    for(let ty=t;ty<=b;ty++){
+      if(solid(l,ty)){P.x=(l+1)*T+P.w/2;P.vx=0;}
+      if(solid(r,ty)){P.x=r*T-P.w/2;P.vx=0;}
+    }
+  }
+
+  P.y+=P.vy;
+  P.onGround=false;
+  {
+    const l=Math.floor((P.x-P.w/2+1)/T),r=Math.floor((P.x+P.w/2-2)/T);
+    const t=Math.floor((P.y-P.h)/T),b=Math.floor((P.y-1)/T);
+    for(let tx=l;tx<=r;tx++){
+      if(solid(tx,t)){P.y=(t+1)*T+P.h;P.vy=0;}
+      if(solid(tx,b)){P.y=b*T;P.vy=0;P.onGround=true;}
+    }
+  }
+  P.x=Math.max(P.w/2,Math.min(P.x,WW*T-P.w/2));
+
+  if(Math.abs(P.vx)>0.5){P.ft++;if(P.ft>6){P.frame++;P.ft=0;}}else P.frame=0;
+
+  const cx=Math.floor(P.x/T),cy=Math.floor((P.y-P.h/2)/T);
+  if(GB(cx,cy)===8){P.hp=Math.max(0,P.hp-0.3);updateHUD();}
+  if(GB(cx,cy)===7){P.vy*=0.7;P.vx*=0.8;}
+}
+
+// ═══════════════════════
+// DRAW PLAYER (bigger)
+// ═══════════════════════
+function drawPlayer(px,py,fac,fr){
+  ctx.save(); ctx.translate(px,py);
+  if(fac<0){ctx.scale(-1,1);ctx.translate(-28,0);}
+  const mv=Math.abs(P.vx)>0.5;
+  const lo=(fr%4<2)?3:-3;
+  // head
+  ctx.fillStyle='#FFCC99';ctx.fillRect(6,0,16,13);
+  ctx.fillStyle='#5D4037';ctx.fillRect(6,0,16,4);ctx.fillRect(6,0,3,8);
+  ctx.fillStyle='#111';ctx.fillRect(11,5,3,3);ctx.fillRect(18,5,3,3);
+  // body
+  ctx.fillStyle='#3949AB';ctx.fillRect(5,13,18,13);
+  // arms
+  ctx.fillRect(0,13,5,12);ctx.fillRect(23,13,5,12);
+  ctx.fillStyle='#FFCC99';ctx.fillRect(0,25,5,4);ctx.fillRect(23,25,5,4);
+  // legs
+  ctx.fillStyle='#1a237e';
+  ctx.fillRect(5,26,8,mv?9+lo:9);
+  ctx.fillRect(15,26,8,mv?9-lo:9);
+  // shoes
+  ctx.fillStyle='#3E2723';
+  ctx.fillRect(4,mv?35+lo:35,9,4);
+  ctx.fillRect(15,mv?35-lo:35,9,4);
+  ctx.restore();
+}
+
+// ═══════════════════════
+// RENDER
+// ═══════════════════════
+let skyCanvas=null;
+function buildSky(cw,ch){
+  skyCanvas=document.createElement('canvas');
+  skyCanvas.width=cw; skyCanvas.height=ch;
+  const s=skyCanvas.getContext('2d');
+  const g=s.createLinearGradient(0,0,0,ch);
+  g.addColorStop(0,'#1565C0'); g.addColorStop(0.5,'#42A5F5'); g.addColorStop(1,'#90CAF9');
+  s.fillStyle=g; s.fillRect(0,0,cw,ch);
+  s.fillStyle='rgba(255,255,255,0.7)';
+  [[40,25,60,14],[180,18,85,17],[360,42,55,13],[520,26,70,15]].forEach(([x,y,w,h])=>{
+    s.fillRect(x,y,w,h); s.fillRect(x+10,y-7,w-20,h+5);
+  });
+}
+
+let animTick=0;
+// Track last touched tile for highlight
+let lastTX=-1,lastTY=-1;
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.changedTouches.length===0) return;
+  const touch=e.changedTouches[0];
+  const rect=canvas.getBoundingClientRect();
+  lastTX=Math.floor((touch.clientX-rect.left+camX)/T);
+  lastTY=Math.floor((touch.clientY-rect.top+camY)/T);
+},{passive:false});
+canvas.addEventListener('touchstart',e=>{
+  if(e.changedTouches.length===0) return;
+  const touch=e.changedTouches[0];
+  const rect=canvas.getBoundingClientRect();
+  lastTX=Math.floor((touch.clientX-rect.left+camX)/T);
+  lastTY=Math.floor((touch.clientY-rect.top+camY)/T);
+},{passive:true});
+
+function render(){
+  const CW=canvas.width,CH=canvas.height;
+  if(!skyCanvas||skyCanvas.width!==CW||skyCanvas.height!==CH) buildSky(CW,CH);
+  ctx.drawImage(skyCanvas,0,0);
+
+  const sCX=Math.max(0,Math.floor(camX/(CHUNK*T)));
+  const eCX=Math.min(CHUNKS_X-1,Math.ceil((camX+CW)/(CHUNK*T)));
+  const sTY=Math.max(0,Math.floor(camY/T));
+  const eTY=Math.min(WH-1,Math.ceil((camY+CH)/T));
+
+  for(let cx=sCX;cx<=eCX;cx++){
+    if(chunkDirty[cx]) buildChunk(cx);
+    const srcY=sTY*T, srcH=(eTY-sTY+2)*T;
+    const cc=chunkCache[cx];
+    ctx.drawImage(cc,0,srcY,cc.width,srcH,cx*CHUNK*T-camX,srcY-camY,cc.width,srcH);
+  }
+
+  // dynamic water/lava
+  const a=0.25+0.15*Math.sin(animTick*0.1);
+  const sTX=Math.max(0,Math.floor(camX/T));
+  const eTX=Math.min(WW-1,Math.ceil((camX+CW)/T));
+  for(let ty=sTY;ty<=eTY;ty++){
+    for(let tx=sTX;tx<=eTX;tx++){
+      const bid=GB(tx,ty);
+      if(bid!==7&&bid!==8) continue;
+      const sx=tx*T-camX,sy=ty*T-camY;
+      if(bid===7){ctx.fillStyle='#1565C0';ctx.fillRect(sx,sy,T,T);ctx.fillStyle=`rgba(80,160,255,${a})`;ctx.fillRect(sx,sy,T,T);}
+      else{ctx.fillStyle='#BF360C';ctx.fillRect(sx,sy,T,T);ctx.fillStyle=`rgba(255,200,0,${a+0.1})`;ctx.fillRect(sx,sy,T,T);}
+      ctx.fillStyle='rgba(0,0,0,0.2)';ctx.fillRect(sx,sy+T-3,T,3);ctx.fillRect(sx+T-3,sy,3,T);
+    }
+  }
+
+  // particles
+  for(const p of parts){
+    ctx.globalAlpha=p.
